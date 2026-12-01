@@ -36,6 +36,7 @@ import {
   settingsOutline,
   shieldCheckmarkOutline,
   star,
+  statsChartOutline,
   timeOutline
 } from 'ionicons/icons';
 
@@ -129,6 +130,7 @@ export class ProfilePage
       settingsOutline,
       shieldCheckmarkOutline,
       star,
+      statsChartOutline,
       timeOutline
     });
   }

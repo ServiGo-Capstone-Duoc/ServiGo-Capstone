@@ -9159,6 +9159,172 @@ export const deleteMyAccount =
 
 /*
  * ============================================================
+ * PREVISUALIZAR PENALIZACIÓN DE CANCELACIÓN
+ * ============================================================
+ *
+ * Devuelve el monto autoritativo que se aplicaría si el usuario
+ * cancelara en este instante. La cancelación real vuelve a
+ * calcular la penalización dentro de su propia transacción, por
+ * lo que este resultado es informativo y de muy corta vigencia.
+ */
+
+export const previewCancellationPenalty =
+  onCall(
+    {
+      region:
+        'southamerica-west1'
+    },
+
+    async request => {
+
+      const userId =
+        request.auth?.uid;
+
+      if (!userId) {
+        throw new HttpsError(
+          'unauthenticated',
+          'Debes iniciar sesión para revisar la penalización de cancelación.'
+        );
+      }
+
+      const requestId =
+        typeof request.data?.requestId === 'string'
+          ? request.data.requestId.trim()
+          : '';
+
+      if (!requestId) {
+        throw new HttpsError(
+          'invalid-argument',
+          'requestId es obligatorio.'
+        );
+      }
+
+      const requestSnapshot =
+        await db
+          .collection('serviceRequests')
+          .doc(requestId)
+          .get();
+
+      if (!requestSnapshot.exists) {
+        throw new HttpsError(
+          'not-found',
+          'El servicio no existe.'
+        );
+      }
+
+      const data =
+        requestSnapshot.data()
+        ?? {};
+
+      const clientId =
+        typeof data['clientId'] === 'string'
+          ? data['clientId']
+          : '';
+
+      const assignedTechnicianId =
+        typeof data['assignedTechnicianId'] === 'string'
+          ? data['assignedTechnicianId']
+          : '';
+
+      const currentStatus =
+        typeof data['status'] === 'string'
+          ? data['status']
+          : '';
+
+      const isClient =
+        clientId === userId;
+
+      const isTechnician =
+        assignedTechnicianId === userId;
+
+      if (!isClient && !isTechnician) {
+        throw new HttpsError(
+          'permission-denied',
+          'No tienes permisos para cancelar este servicio.'
+        );
+      }
+
+      const clientCanCancel =
+        currentStatus === 'published'
+        || currentStatus === 'matched'
+        || currentStatus === 'quoted'
+        || currentStatus === 'accepted'
+        || currentStatus === 'en_route'
+        || currentStatus === 'arrived';
+
+      const technicianCanCancel =
+        currentStatus === 'accepted'
+        || currentStatus === 'en_route'
+        || currentStatus === 'arrived';
+
+      if (
+        (isClient && !clientCanCancel)
+        || (isTechnician && !technicianCanCancel)
+      ) {
+        throw new HttpsError(
+          'failed-precondition',
+          'Este servicio ya no puede cancelarse mediante este flujo.'
+        );
+      }
+
+      const actor:
+        'client' | 'technician' =
+          isClient
+            ? 'client'
+            : 'technician';
+
+      const acceptedSnapshot =
+        asRecord(
+          data['acceptedQuoteSnapshot']
+        );
+
+      const visitFeeAmount =
+        typeof acceptedSnapshot?.['visitFeeAmount'] === 'number'
+          ? acceptedSnapshot['visitFeeAmount']
+          : 0;
+
+      const scheduledAtValue =
+        data['scheduledAt'];
+
+      const scheduledAt =
+        scheduledAtValue instanceof Timestamp
+          ? scheduledAtValue.toDate()
+          : null;
+
+      const evaluatedAt =
+        new Date();
+
+      const penalty =
+        calculateCancellationPenalty({
+          actor,
+          now:
+            evaluatedAt,
+          scheduledAt,
+          visitFeeAmount
+        });
+
+      return {
+        ok:
+          true,
+        requestId,
+        actor,
+        cancellationPenaltyPercent:
+          penalty.percent,
+        cancellationPenaltyAmount:
+          penalty.amount,
+        cancellationPenaltyBaseAmount:
+          penalty.baseAmount,
+        cancellationPenaltyReason:
+          penalty.reason,
+        evaluatedAt:
+          evaluatedAt.toISOString()
+      };
+    }
+  );
+
+
+/*
+ * ============================================================
  * CANCELAR SERVICIO
  * ============================================================
  *

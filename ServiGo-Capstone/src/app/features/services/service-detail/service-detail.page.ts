@@ -19,6 +19,7 @@ import {
 } from '@angular/router';
 
 import {
+  AlertController,
   IonContent,
   IonIcon,
   IonSpinner
@@ -64,6 +65,7 @@ import {
 } from '../../../core/services/review.service';
 
 import {
+  CancellationPreviewResult,
   ServiceRequestService
 } from '../../../core/services/service-request.service';
 
@@ -152,6 +154,12 @@ export class ServiceDetailPage implements OnDestroy {
   private readonly reviewService =
     inject(
       ReviewService
+    );
+
+
+  private readonly alertController =
+    inject(
+      AlertController
     );
 
 
@@ -245,7 +253,9 @@ loadingPaymentSummary =
   showCancellationForm = false;
   cancellationReason = '';
   cancellingService = false;
+  cancellationPreviewLoading = false;
   cancellationError = '';
+  cancellationPreview: CancellationPreviewResult | null = null;
 
 
   /*
@@ -1771,6 +1781,10 @@ loadingPaymentSummary =
   }
 
   get cancellationPenaltyPreviewPercent(): 0 | 50 | 100 {
+    if (this.cancellationPreview) {
+      return this.cancellationPreview.cancellationPenaltyPercent;
+    }
+
     if (!this.request) { return 0; }
 
     const base =
@@ -1792,16 +1806,33 @@ loadingPaymentSummary =
     const difference =
       scheduledAt.getTime() - now.getTime();
 
-    if (
-      difference <= 60 * 60 * 1000
-    ) {
+    if (difference <= 60 * 60 * 1000) {
       return 100;
     }
 
+    const chileDateKey = (value: Date): string => {
+      const parts =
+        new Intl.DateTimeFormat(
+          'en-CA',
+          {
+            timeZone: 'America/Santiago',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }
+        ).formatToParts(value);
+
+      const map =
+        Object.fromEntries(
+          parts.map(part => [part.type, part.value])
+        );
+
+      return `${map['year']}-${map['month']}-${map['day']}`;
+    };
+
     if (
-      now.getFullYear() === scheduledAt.getFullYear()
-      && now.getMonth() === scheduledAt.getMonth()
-      && now.getDate() === scheduledAt.getDate()
+      chileDateKey(now) ===
+      chileDateKey(scheduledAt)
     ) {
       return 50;
     }
@@ -1811,6 +1842,10 @@ loadingPaymentSummary =
 
 
   get cancellationPenaltyPreviewAmount(): number {
+    if (this.cancellationPreview) {
+      return this.cancellationPreview.cancellationPenaltyAmount;
+    }
+
     const base =
       this.request?.acceptedQuoteSnapshot?.visitFeeAmount
       ?? 0;
@@ -1822,11 +1857,42 @@ loadingPaymentSummary =
   }
 
 
-  openCancellationForm(): void {
-    if (!this.canCancelService || this.cancellingService) { return; }
+  async openCancellationForm(): Promise<void> {
+    if (
+      !this.request
+      || !this.canCancelService
+      || this.cancellingService
+      || this.cancellationPreviewLoading
+    ) {
+      return;
+    }
+
     this.cancellationError = '';
-    this.showCancellationForm = true;
+    this.cancellationPreviewLoading = true;
     this.cdr.detectChanges();
+
+    try {
+      this.cancellationPreview =
+        await this.requestService
+          .previewCancellation(
+            this.request.id
+          );
+
+      this.showCancellationForm = true;
+
+    } catch (error) {
+      console.error(
+        '[ServiGo] Error obteniendo penalización de cancelación:',
+        error
+      );
+
+      this.cancellationError =
+        'No pudimos calcular de forma segura la penalización. No se realizó ninguna cancelación.';
+
+    } finally {
+      this.cancellationPreviewLoading = false;
+      this.cdr.detectChanges();
+    }
   }
 
   closeCancellationForm(): void {
@@ -1834,19 +1900,96 @@ loadingPaymentSummary =
     this.showCancellationForm = false;
     this.cancellationReason = '';
     this.cancellationError = '';
+    this.cancellationPreview = null;
     this.cdr.detectChanges();
   }
 
   async confirmCancellation(): Promise<void> {
     if (!this.request || !this.canCancelService || this.cancellingService) { return; }
+
     const reason = this.cancellationReason.trim();
+
     if (reason.length < 5) {
       this.cancellationError = 'Indica el motivo de la cancelación con al menos 5 caracteres.';
       return;
     }
+
+    try {
+      /*
+       * Recalculamos justo antes de confirmar para evitar que el
+       * usuario vea $0 y cruce el umbral de penalización mientras
+       * completa el formulario.
+       */
+      this.cancellationPreview =
+        await this.requestService
+          .previewCancellation(
+            this.request.id
+          );
+
+      if (
+        this.cancellationPreview.cancellationPenaltyAmount > 0
+      ) {
+        const formattedAmount =
+          new Intl.NumberFormat(
+            'es-CL',
+            {
+              style: 'currency',
+              currency: 'CLP',
+              maximumFractionDigits: 0
+            }
+          ).format(
+            this.cancellationPreview.cancellationPenaltyAmount
+          );
+
+        const alert =
+          await this.alertController.create({
+            header: 'Cancelación con multa',
+            message:
+              `Si cancelas ahora se registrará una multa de ${formattedAmount} ` +
+              `(${this.cancellationPreview.cancellationPenaltyPercent}% del valor de la visita técnica). ` +
+              'El monto final será validado nuevamente por ServiGo al ejecutar la cancelación.',
+            backdropDismiss: false,
+            buttons: [
+              {
+                text: 'Volver',
+                role: 'cancel'
+              },
+              {
+                text: `Cancelar y asumir ${formattedAmount}`,
+                role: 'destructive'
+              }
+            ]
+          });
+
+        await alert.present();
+
+        const result =
+          await alert.onDidDismiss();
+
+        if (
+          result.role !== 'destructive'
+        ) {
+          return;
+        }
+      }
+
+    } catch (error) {
+      console.error(
+        '[ServiGo] Error actualizando penalización antes de cancelar:',
+        error
+      );
+
+      this.cancellationError =
+        'No pudimos validar el monto de la penalización. La solicitud no fue cancelada.';
+
+      this.cdr.detectChanges();
+      return;
+    }
+
     this.cancellingService = true;
     this.cancellationError = '';
     this.cdr.detectChanges();
+
     try {
       const result =
         await this.requestService.cancelService(
@@ -1866,10 +2009,12 @@ loadingPaymentSummary =
         cancellationPenaltyStatus:
           result.cancellationPenaltyStatus
       };
+
       this.showCancellationForm = false;
       this.cancellationReason = '';
+      this.cancellationPreview = null;
       this.stopLocationListener();
-      
+
     } catch (error: any) {
       console.error('[ServiGo] Error cancelando solicitud:', error);
       if (error?.code === 'functions/failed-precondition') {

@@ -108,6 +108,10 @@ Write-Host ""
     Write-Host "  admin@servigo.test"
     Write-Host "  ServiGo123!"
     Write-Host ""
+    Write-Host "Superadmin:" -ForegroundColor Yellow
+    Write-Host "  superadmin@servigo.test"
+    Write-Host "  ServiGo123!"
+    Write-Host ""
 }
 finally {
     $env:NODE_PATH = $PreviousNodePath

@@ -177,7 +177,16 @@
               <strong>Puedes cancelar esta solicitud</strong>
               <p>Si ya no necesitas el servicio, puedes cancelarlo antes de que comience el trabajo.</p>
             </div>
-            <button type="button" class="open-cancellation-button" [disabled]="cancellingService" (click)="openCancellationForm()">Cancelar solicitud</button>
+            <button
+              type="button"
+              class="open-cancellation-button"
+              [disabled]="cancellingService || cancellationPreviewLoading"
+              (click)="openCancellationForm()"
+            >
+              <ion-spinner *ngIf="cancellationPreviewLoading" name="crescent"></ion-spinner>
+              <span *ngIf="!cancellationPreviewLoading">Cancelar solicitud</span>
+              <span *ngIf="cancellationPreviewLoading">Calculando penalización...</span>
+            </button>
           </div>
         </ng-container>
         <ng-container *ngIf="showCancellationForm">
@@ -187,9 +196,10 @@
             <p>El motivo nos ayuda a mantener trazabilidad del servicio.</p>
 
             <div class="cancellation-penalty-preview" *ngIf="cancellationPenaltyPreviewAmount > 0; else noCancellationPenalty">
-              <strong>Penalización por cancelación: ${{ cancellationPenaltyPreviewAmount | number:'1.0-0' }}</strong>
+              <strong>Si cancelas ahora tendrás una multa de ${{ cancellationPenaltyPreviewAmount | number:'1.0-0' }} CLP</strong>
               <span>
                 Corresponde al {{ cancellationPenaltyPreviewPercent }}% del valor de la visita técnica acordada.
+                ServiGo volverá a validar el monto justo antes de ejecutar la cancelación.
               </span>
             </div>
 

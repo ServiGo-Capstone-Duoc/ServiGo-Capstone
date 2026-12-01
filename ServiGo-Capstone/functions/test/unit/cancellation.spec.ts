@@ -5,6 +5,7 @@ import {
 } from 'vitest';
 
 import {
+  calculateCancellationPenalty,
   canCancelService,
   isFinalOrBlockedStatus,
   validateCancellationReason
@@ -151,6 +152,80 @@ describe(
             ).toBe(
               false
             );
+          }
+        );
+      }
+    );
+
+
+    describe(
+      'penalización',
+      () => {
+
+        it(
+          'cobra 100% cuando falta una hora o menos',
+          () => {
+            const now =
+              new Date('2026-11-28T15:00:00-03:00');
+
+            const result =
+              calculateCancellationPenalty({
+                actor: 'client',
+                now,
+                scheduledAt: new Date('2026-11-28T15:45:00-03:00'),
+                visitFeeAmount: 20000
+              });
+
+            expect(result.percent).toBe(100);
+            expect(result.amount).toBe(20000);
+          }
+        );
+
+        it(
+          'cobra 50% cuando es el mismo día y falta más de una hora',
+          () => {
+            const result =
+              calculateCancellationPenalty({
+                actor: 'client',
+                now: new Date('2026-11-28T09:00:00-03:00'),
+                scheduledAt: new Date('2026-11-28T15:00:00-03:00'),
+                visitFeeAmount: 20000
+              });
+
+            expect(result.percent).toBe(50);
+            expect(result.amount).toBe(10000);
+          }
+        );
+
+        it(
+          'no cobra cuando la cancelación es antes del día del servicio',
+          () => {
+            const result =
+              calculateCancellationPenalty({
+                actor: 'client',
+                now: new Date('2026-11-27T15:00:00-03:00'),
+                scheduledAt: new Date('2026-11-28T15:00:00-03:00'),
+                visitFeeAmount: 20000
+              });
+
+            expect(result.percent).toBe(0);
+            expect(result.amount).toBe(0);
+          }
+        );
+
+        it(
+          'nunca cobra al técnico por este concepto',
+          () => {
+            const result =
+              calculateCancellationPenalty({
+                actor: 'technician',
+                now: new Date('2026-11-28T14:45:00-03:00'),
+                scheduledAt: new Date('2026-11-28T15:00:00-03:00'),
+                visitFeeAmount: 20000
+              });
+
+            expect(result.percent).toBe(0);
+            expect(result.amount).toBe(0);
           }
         );
       }

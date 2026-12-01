@@ -37,7 +37,8 @@ import {
   constructOutline,
   homeOutline,
   notificationsOutline,
-  personOutline
+  personOutline,
+  statsChartOutline
 } from 'ionicons/icons';
 
 import {
@@ -200,7 +201,9 @@ export class MainShellPage {
 
       personOutline,
 
-      notificationsOutline
+      notificationsOutline,
+
+      statsChartOutline
     });
   }
 
@@ -286,6 +289,76 @@ export class MainShellPage {
     await this.router
       .navigateByUrl(
         '/app/services'
+      );
+  }
+
+
+  /*
+   * =========================================
+   * DASHBOARD
+   * =========================================
+   */
+
+  async openDashboard(
+    mode:
+      ServiGoMode
+  ): Promise<void> {
+
+
+    const profile =
+      this.profileService
+        .currentProfile;
+
+
+    if (
+      profile?.roles
+        .includes(
+          'superadmin'
+        )
+    ) {
+
+      await this.router
+        .navigateByUrl(
+          '/app/admin/analytics'
+        );
+
+      return;
+    }
+
+
+    if (
+      profile?.roles
+        .includes(
+          'administrador'
+        )
+    ) {
+
+      await this.router
+        .navigateByUrl(
+          '/app/admin'
+        );
+
+      return;
+    }
+
+
+    if (
+      mode ===
+      'tecnico'
+    ) {
+
+      await this.router
+        .navigateByUrl(
+          '/app/dashboard/technician'
+        );
+
+      return;
+    }
+
+
+    await this.router
+      .navigateByUrl(
+        '/app/dashboard/client'
       );
   }
 

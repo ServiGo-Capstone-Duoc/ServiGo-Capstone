@@ -85,6 +85,43 @@
       <button
         class="menu-item"
         type="button"
+        routerLink="/app/dashboard/client"
+      >
+        <div class="menu-icon">
+          <ion-icon name="stats-chart-outline"></ion-icon>
+        </div>
+        <div class="menu-copy">
+          <strong>Dashboard de servicios</strong>
+          <span>Actividad, pagos, cancelaciones y categorías</span>
+        </div>
+        <ion-icon
+          class="arrow"
+          name="chevron-forward-outline"
+        ></ion-icon>
+      </button>
+
+      <button
+        class="menu-item"
+        type="button"
+        routerLink="/app/dashboard/technician"
+        *ngIf="profile.roles.includes('tecnico')"
+      >
+        <div class="menu-icon">
+          <ion-icon name="stats-chart-outline"></ion-icon>
+        </div>
+        <div class="menu-copy">
+          <strong>Dashboard técnico</strong>
+          <span>Desempeño, zonas, rating e ingresos</span>
+        </div>
+        <ion-icon
+          class="arrow"
+          name="chevron-forward-outline"
+        ></ion-icon>
+      </button>
+
+      <button
+        class="menu-item"
+        type="button"
         (click)="openHistory()"
       >
         <div class="menu-icon">
@@ -252,6 +289,25 @@
       *ngIf="profile.roles.includes('administrador') || profile.roles.includes('superadmin')"
     >
       <h2>Administración</h2>
+      <button
+        type="button"
+        class="menu-item admin-entry"
+        routerLink="/app/admin/analytics"
+        *ngIf="profile.roles.includes('superadmin')"
+      >
+        <div class="menu-icon">
+          <ion-icon name="stats-chart-outline"></ion-icon>
+        </div>
+        <div class="menu-copy">
+          <strong>Analítica de plataforma</strong>
+          <span>Mapa de calor, demanda y ranking de técnicos</span>
+        </div>
+        <ion-icon
+          class="arrow"
+          name="chevron-forward-outline"
+        ></ion-icon>
+      </button>
+
       <button
         type="button"
         class="menu-item admin-entry"

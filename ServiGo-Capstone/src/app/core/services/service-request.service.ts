@@ -91,6 +91,18 @@ export interface CancelServiceResult {
 }
 
 
+export interface CancellationPreviewResult {
+  ok: boolean;
+  requestId: string;
+  actor: 'client' | 'technician';
+  cancellationPenaltyPercent: 0 | 50 | 100;
+  cancellationPenaltyAmount: number;
+  cancellationPenaltyBaseAmount: number;
+  cancellationPenaltyReason: string;
+  evaluatedAt: string;
+}
+
+
 @Injectable({
   providedIn: 'root'
 })
@@ -481,6 +493,46 @@ async completeJob(
  * - limpieza GPS
  * - notificaciones Push
  */
+
+async previewCancellation(
+  requestId: string
+): Promise<CancellationPreviewResult> {
+
+  const normalizedRequestId =
+    requestId.trim();
+
+  if (!normalizedRequestId) {
+    throw new Error(
+      'cancel-service-request-id-required'
+    );
+  }
+
+  const previewFunction =
+    httpsCallable<
+      {
+        requestId: string;
+      },
+      CancellationPreviewResult
+    >(
+      firebaseFunctions,
+      'previewCancellationPenalty'
+    );
+
+  const response =
+    await previewFunction({
+      requestId:
+        normalizedRequestId
+    });
+
+  if (!response.data.ok) {
+    throw new Error(
+      'cancel-service-preview-failed'
+    );
+  }
+
+  return response.data;
+}
+
 
 async cancelService(
   requestId: string,

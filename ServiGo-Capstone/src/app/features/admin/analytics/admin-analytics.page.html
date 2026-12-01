@@ -1,0 +1,299 @@
+<ion-content>
+  <main class="dashboard-shell">
+    <header class="dashboard-header">
+      <div>
+        <span class="eyebrow">SUPERADMIN · ANALÍTICA</span>
+        <h1>Centro de inteligencia ServiGo</h1>
+        <p>Demanda, operación, experiencia de clientes y desempeño técnico.</p>
+      </div>
+      <ion-icon name="analytics-outline"></ion-icon>
+    </header>
+
+    <div class="loading-state" *ngIf="loading">
+      <ion-spinner name="crescent"></ion-spinner>
+      <span>Procesando información de la plataforma...</span>
+    </div>
+
+    <div class="error-state" *ngIf="!loading && errorMessage">
+      {{ errorMessage }}
+      <button type="button" (click)="loadDashboard()">Reintentar</button>
+    </div>
+
+    <ng-container *ngIf="!loading && dashboard as data">
+      <section class="kpi-grid">
+        <article class="kpi-card">
+          <ion-icon name="construct-outline"></ion-icon>
+          <span>Solicitudes</span>
+          <strong>{{ data.totalRequests }}</strong>
+          <small>{{ data.activeRequests }} actualmente activas</small>
+        </article>
+
+        <article class="kpi-card success">
+          <ion-icon name="checkmark-circle-outline"></ion-icon>
+          <span>Finalizadas</span>
+          <strong>{{ data.completedRequests }}</strong>
+          <small>
+            {{ data.totalRequests ? (data.completedRequests / data.totalRequests | percent:'1.0-0') : '0%' }} del total
+          </small>
+        </article>
+
+        <article class="kpi-card danger">
+          <ion-icon name="close-circle-outline"></ion-icon>
+          <span>Canceladas</span>
+          <strong>{{ data.cancelledRequests }}</strong>
+          <small>
+            {{ data.totalRequests ? (data.cancelledRequests / data.totalRequests | percent:'1.0-0') : '0%' }} del total
+          </small>
+        </article>
+
+        <article class="kpi-card">
+          <ion-icon name="people-outline"></ion-icon>
+          <span>Comunidad</span>
+          <strong>{{ data.totalClients }}</strong>
+          <small>{{ data.totalTechnicians }} técnicos habilitados</small>
+        </article>
+
+        <article class="kpi-card money">
+          <ion-icon name="cash-outline"></ion-icon>
+          <span>Volumen pagado</span>
+          <strong>{{ formatCurrency(data.totalRevenue) }}</strong>
+          <small>Pagos registrados en solicitudes</small>
+        </article>
+
+        <article class="kpi-card rating">
+          <ion-icon name="star-outline"></ion-icon>
+          <span>Rating plataforma</span>
+          <strong>{{ data.averageRating === null ? 'S/D' : (data.averageRating | number:'1.1-2') }}</strong>
+          <small>Promedio de evaluaciones emitidas</small>
+        </article>
+
+        <article class="kpi-card matching">
+          <ion-icon name="git-compare-outline"></ion-icon>
+          <span>Oportunidades match</span>
+          <strong>{{ data.matchingOpportunities }}</strong>
+          <small>Oportunidades generadas por el motor de compatibilidad</small>
+        </article>
+
+        <article class="kpi-card matching">
+          <ion-icon name="speedometer-outline"></ion-icon>
+          <span>Compatibilidad promedio</span>
+          <strong>{{ data.averageMatchScore === null ? 'S/D' : ((data.averageMatchScore | number:'1.0-1') + '%') }}</strong>
+          <small>Score promedio registrado en technicianOpportunities</small>
+        </article>
+
+        <article class="kpi-card matching">
+          <ion-icon name="notifications-outline"></ion-icon>
+          <span>Push prioritario</span>
+          <strong>{{ data.priorityOpportunityRate | percent:'1.0-0' }}</strong>
+          <small>Matches elegibles o marcados como prioridad</small>
+        </article>
+      </section>
+
+      <section class="insight-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <span>VISTA CLIENTE · DEMANDA</span>
+            <h2>Especialidades más solicitadas</h2>
+          </div>
+
+          <div class="breakdown-list">
+            <div class="breakdown-item" *ngFor="let item of data.categoryBreakdown">
+              <div class="breakdown-copy">
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.value }} · {{ item.percentage | percent:'1.0-0' }}</span>
+              </div>
+              <div class="breakdown-track">
+                <div class="breakdown-fill" [style.width.%]="item.percentage * 100"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <span>VISTA TÉCNICA · TERRITORIO</span>
+            <h2>Comunas con mayor actividad</h2>
+          </div>
+
+          <div class="commune-list">
+            <div class="commune-row" *ngFor="let item of data.communeBreakdown">
+              <ion-icon name="location-outline"></ion-icon>
+              <div>
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.value }} solicitudes</span>
+              </div>
+              <b>{{ item.percentage | percent:'1.0-0' }}</b>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <div class="detail-error" *ngIf="detailErrorMessage">{{ detailErrorMessage }}</div>
+
+      <section class="role-dashboard-grid">
+        <article class="panel role-dashboard-panel">
+          <div class="panel-heading role-dashboard-heading">
+            <div>
+              <span>DASHBOARD CLIENTE · SUPERADMIN</span>
+              <h2>Perspectiva de un cliente</h2>
+              <p>Selecciona un cliente con historial para revisar sus indicadores sin modificar sus datos.</p>
+            </div>
+
+            <select [(ngModel)]="selectedClientDetail" (change)="loadClientDetail()">
+              <option value="">Seleccionar cliente</option>
+              <option *ngFor="let client of data.clients" [value]="client.id">
+                {{ client.displayName }}
+              </option>
+            </select>
+          </div>
+
+          <div class="inline-loading" *ngIf="clientDetailLoading">
+            <ion-spinner name="crescent"></ion-spinner>
+            <span>Cargando perspectiva...</span>
+          </div>
+
+          <div class="mini-kpi-grid" *ngIf="!clientDetailLoading && clientDetail as client">
+            <div><span>Servicios</span><strong>{{ client.totalServices }}</strong></div>
+            <div><span>Finalizados</span><strong>{{ client.completedServices }}</strong></div>
+            <div><span>Cancelados</span><strong>{{ client.cancelledServices }}</strong></div>
+            <div><span>Pagado</span><strong>{{ formatCurrency(client.totalPaid) }}</strong></div>
+            <div><span>Multas</span><strong>{{ formatCurrency(client.totalPenalties) }}</strong></div>
+            <div><span>Rating emitido</span><strong>{{ client.averageRatingGiven === null ? 'S/D' : (client.averageRatingGiven | number:'1.1-2') }}</strong></div>
+          </div>
+        </article>
+
+        <article class="panel role-dashboard-panel">
+          <div class="panel-heading role-dashboard-heading">
+            <div>
+              <span>DASHBOARD TÉCNICO · SUPERADMIN</span>
+              <h2>Perspectiva de un técnico</h2>
+              <p>Revisa desempeño, calidad y operación del técnico seleccionado.</p>
+            </div>
+
+            <select [(ngModel)]="selectedTechnicianDetail" (change)="loadTechnicianDetail()">
+              <option value="">Seleccionar técnico</option>
+              <option *ngFor="let technician of data.technicians" [value]="technician.technicianId">
+                {{ technician.displayName }}
+              </option>
+            </select>
+          </div>
+
+          <div class="inline-loading" *ngIf="technicianDetailLoading">
+            <ion-spinner name="crescent"></ion-spinner>
+            <span>Cargando perspectiva...</span>
+          </div>
+
+          <div class="mini-kpi-grid" *ngIf="!technicianDetailLoading && technicianDetail as technician">
+            <div><span>Trabajos</span><strong>{{ technician.totalJobs }}</strong></div>
+            <div><span>Finalización</span><strong>{{ technician.completionRate | percent:'1.0-0' }}</strong></div>
+            <div><span>Rating</span><strong>{{ technician.averageRating === null ? 'S/D' : (technician.averageRating | number:'1.1-2') }}</strong></div>
+            <div><span>Evaluaciones</span><strong>{{ technician.ratingCount }}</strong></div>
+            <div><span>Ingresos</span><strong>{{ formatCurrency(technician.totalRevenue) }}</strong></div>
+            <div><span>Cancelaciones propias</span><strong>{{ technician.cancelledByTechnician }}</strong></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel map-panel">
+        <div class="panel-heading map-heading">
+          <div>
+            <span>MAPA DE CALOR · SANTIAGO</span>
+            <h2>Demanda y zonas de éxito</h2>
+            <p>
+              La visualización agrupa las coordenadas en una grilla aproximada de 1 km para no exponer domicilios exactos.
+            </p>
+          </div>
+
+          <div class="filters">
+            <label>
+              Especialidad
+              <select [(ngModel)]="selectedCategory" (change)="onFilterChange()">
+                <option value="all">Todas</option>
+                <option *ngFor="let category of categories" [value]="category">
+                  {{ category }}
+                </option>
+              </select>
+            </label>
+
+            <label>
+              Técnico
+              <select [(ngModel)]="selectedTechnician" (change)="onFilterChange()">
+                <option value="all">Todos</option>
+                <option *ngFor="let technician of data.technicians" [value]="technician.technicianId">
+                  {{ technician.displayName }}
+                </option>
+              </select>
+            </label>
+
+            <label>
+              Vista
+              <select [(ngModel)]="mapMode" (change)="onFilterChange()">
+                <option value="demand">Demanda total</option>
+                <option value="coverage">Dónde trabajan</option>
+                <option value="success">Mayor éxito</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="admin-demand-map" class="admin-demand-map"></div>
+
+        <div class="map-legend">
+          <span><i class="low"></i>Baja concentración</span>
+          <span><i class="medium"></i>Media</span>
+          <span><i class="high"></i>Alta</span>
+        </div>
+      </section>
+
+      <section class="ranking-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <span>CALIDAD</span>
+            <h2>Mejor evaluación</h2>
+            <p>Ordenado por rating ajustado, considerando cantidad de evaluaciones para evitar sesgo por muestras pequeñas.</p>
+          </div>
+
+          <div class="ranking-list">
+            <div class="ranking-row best" *ngFor="let technician of bestTechnicians; let i = index">
+              <b>#{{ i + 1 }}</b>
+              <div>
+                <strong>{{ technician.displayName }}</strong>
+                <span>
+                  {{ technician.averageRating | number:'1.1-2' }} ★ · {{ technician.ratingCount }} evaluaciones
+                </span>
+              </div>
+              <div class="ranking-end">
+                <strong>{{ technician.completionRate | percent:'1.0-0' }}</strong>
+                <span>finalización</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <span>FOCO DE MEJORA</span>
+            <h2>Evaluación más baja</h2>
+            <p>Sirve para detectar necesidades de acompañamiento; no reemplaza una revisión de casos y volumen.</p>
+          </div>
+
+          <div class="ranking-list">
+            <div class="ranking-row worst" *ngFor="let technician of worstTechnicians; let i = index">
+              <b>#{{ i + 1 }}</b>
+              <div>
+                <strong>{{ technician.displayName }}</strong>
+                <span>
+                  {{ technician.averageRating | number:'1.1-2' }} ★ · {{ technician.ratingCount }} evaluaciones
+                </span>
+              </div>
+              <div class="ranking-end">
+                <strong>{{ technician.completionRate | percent:'1.0-0' }}</strong>
+                <span>finalización</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </ng-container>
+  </main>
+</ion-content>

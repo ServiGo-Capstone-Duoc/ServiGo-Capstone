@@ -359,6 +359,68 @@ export const routes: Routes = [
 
       /*
        * -------------------------------------
+       * DASHBOARD CLIENTE
+       * -------------------------------------
+       */
+
+      {
+        path:
+          'dashboard/client',
+
+        canActivate: [
+          roleGuard
+        ],
+
+        data: {
+          roles: [
+            'cliente',
+            'superadmin'
+          ]
+        },
+
+        loadComponent: () =>
+          import(
+            './features/dashboard/client/client-dashboard.page'
+          )
+            .then(
+              m => m.ClientDashboardPage
+            )
+      },
+
+
+      /*
+       * -------------------------------------
+       * DASHBOARD TÉCNICO
+       * -------------------------------------
+       */
+
+      {
+        path:
+          'dashboard/technician',
+
+        canActivate: [
+          roleGuard
+        ],
+
+        data: {
+          roles: [
+            'tecnico',
+            'superadmin'
+          ]
+        },
+
+        loadComponent: () =>
+          import(
+            './features/dashboard/technician/technician-dashboard.page'
+          )
+            .then(
+              m => m.TechnicianDashboardPage
+            )
+      },
+
+
+      /*
+       * -------------------------------------
        * POSTULACIÓN TÉCNICA
        * -------------------------------------
        */
@@ -543,6 +605,30 @@ export const routes: Routes = [
        * ADMINISTRACIÓN
        * -------------------------------------
        */
+
+      {
+        path:
+          'admin/analytics',
+
+        canActivate: [
+          roleGuard
+        ],
+
+        data: {
+          roles: [
+            'superadmin'
+          ]
+        },
+
+        loadComponent: () =>
+          import(
+            './features/admin/analytics/admin-analytics.page'
+          )
+            .then(
+              m => m.AdminAnalyticsPage
+            )
+      },
+
 
       {
         path:

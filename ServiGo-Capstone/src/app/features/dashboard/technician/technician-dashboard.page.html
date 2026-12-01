@@ -1,0 +1,143 @@
+<ion-content>
+  <main class="dashboard-shell">
+    <header class="dashboard-header">
+      <div>
+        <span class="eyebrow">MI DESEMPEÑO</span>
+        <h1>Dashboard técnico</h1>
+        <p>Trabajos, evaluación, zonas y productividad en ServiGo.</p>
+      </div>
+      <ion-icon name="analytics-outline"></ion-icon>
+    </header>
+
+    <div class="loading-state" *ngIf="loading">
+      <ion-spinner name="crescent"></ion-spinner>
+      <span>Calculando tu desempeño...</span>
+    </div>
+
+    <div class="error-state" *ngIf="!loading && errorMessage">
+      {{ errorMessage }}
+      <button type="button" (click)="loadDashboard()">Reintentar</button>
+    </div>
+
+    <ng-container *ngIf="!loading && dashboard as data">
+      <section class="kpi-grid">
+        <article class="kpi-card">
+          <ion-icon name="construct-outline"></ion-icon>
+          <span>Trabajos</span>
+          <strong>{{ data.totalJobs }}</strong>
+          <small>{{ data.activeJobs }} activos</small>
+        </article>
+
+        <article class="kpi-card success">
+          <ion-icon name="checkmark-circle-outline"></ion-icon>
+          <span>Finalización</span>
+          <strong>{{ data.completionRate | percent:'1.0-0' }}</strong>
+          <small>{{ data.completedJobs }} trabajos finalizados</small>
+        </article>
+
+        <article class="kpi-card rating">
+          <ion-icon name="star-outline"></ion-icon>
+          <span>Evaluación</span>
+          <strong>
+            {{ data.averageRating === null ? 'S/D' : (data.averageRating | number:'1.1-2') }}
+          </strong>
+          <small>{{ data.ratingCount }} evaluaciones</small>
+        </article>
+
+        <article class="kpi-card money">
+          <ion-icon name="cash-outline"></ion-icon>
+          <span>Ingresos registrados</span>
+          <strong>{{ formatCurrency(data.totalRevenue) }}</strong>
+          <small>Pagos asociados a tus trabajos</small>
+        </article>
+
+        <article class="kpi-card danger">
+          <ion-icon name="close-circle-outline"></ion-icon>
+          <span>Cancelaciones propias</span>
+          <strong>{{ data.cancelledByTechnician }}</strong>
+          <small>Trabajos cancelados por ti</small>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <span>ÚLTIMOS 6 MESES</span>
+            <h2>Trabajos asignados</h2>
+          </div>
+
+          <div class="trend-chart">
+            <div class="trend-item" *ngFor="let point of data.monthlyTrend">
+              <span class="trend-value">{{ point.value }}</span>
+              <div class="trend-track">
+                <div class="trend-bar" [style.height.%]="trendHeight(point.value)"></div>
+              </div>
+              <span class="trend-label">{{ point.label }}</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <span>ESPECIALIDADES</span>
+            <h2>Demanda atendida</h2>
+          </div>
+
+          <div class="breakdown-list">
+            <div class="breakdown-item" *ngFor="let item of data.categoryBreakdown">
+              <div class="breakdown-copy">
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.value }} trabajos · {{ item.percentage | percent:'1.0-0' }}</span>
+              </div>
+              <div class="breakdown-track">
+                <div class="breakdown-fill" [style.width.%]="item.percentage * 100"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <span>COBERTURA</span>
+            <h2>Zonas donde más trabajas</h2>
+          </div>
+
+          <div class="zone-list">
+            <div class="zone-item" *ngFor="let item of data.communeBreakdown">
+              <div class="zone-icon">
+                <ion-icon name="location-outline"></ion-icon>
+              </div>
+              <div>
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.value }} servicios</span>
+              </div>
+              <b>{{ item.percentage | percent:'1.0-0' }}</b>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel recent-panel">
+        <div class="panel-heading">
+          <span>OPERACIÓN</span>
+          <h2>Trabajos recientes</h2>
+        </div>
+
+        <div class="service-list">
+          <article class="service-row" *ngFor="let service of data.recentServices">
+            <div>
+              <strong>{{ service.category }}</strong>
+              <span>{{ service.commune }} · {{ service.createdAt | date:'dd-MM-yyyy' }}</span>
+            </div>
+            <div class="service-end">
+              <span class="status-chip" [attr.data-status]="service.status">
+                {{ statusLabel(service.status) }}
+              </span>
+              <small *ngIf="service.amount > 0">{{ formatCurrency(service.amount) }}</small>
+            </div>
+          </article>
+        </div>
+      </section>
+    </ng-container>
+  </main>
+</ion-content>
